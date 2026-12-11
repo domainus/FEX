@@ -80,6 +80,14 @@ FEXCore::HostFeatures CPUFeatures::FetchHostFeatures(bool IsWine, FEXCore::HostF
   HostFeatures.SupportsFlagM = true;
   HostFeatures.SupportsFlagM2 = true;
   HostFeatures.SupportsAFP = true;
+  /* iOS-Madeira: CLZERO (0F 01 FC) as DC ZVA, as upstream does on Linux, when the zeroing
+   * block is the 64-byte cache line and zeroing is permitted. DCZID_EL0 is readable at EL0;
+   * Apple cores report BS = 4 (64 bytes), DZP = 0. Xbox Series titles (Zen 2) clear memory with
+   * CLZERO unconditionally; without it the opcode became an illegal instruction. */
+  {
+    const uint64_t Dczid = Get_DCZID_EL0();
+    HostFeatures.SupportsCLZERO = !(Dczid & (1u << 4)) && (4u << (Dczid & 0xf)) == 64;
+  }
 
 #if defined(FEX_IOS_HOST)
   /* The list above assumes the newest cores. A wrong `true` is silent corruption (FEAT_AFP claimed

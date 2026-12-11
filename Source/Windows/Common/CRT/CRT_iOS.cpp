@@ -21,6 +21,11 @@
 // ctors/TLS to mingw.
 #include <rpmalloc/rpmalloc.h>
 
+#ifdef FEX_IOS_HOST
+extern "C" void fex_ios_rpm_lock(void);
+extern "C" void fex_ios_rpm_unlock(void);
+#endif
+
 namespace FEX::Windows {
 void InitCRTProcess() {
   // mingw's default startup already ran the C++ ctors. Ensure the rpmalloc
@@ -30,9 +35,21 @@ void InitCRTProcess() {
 void InitCRTThread() {
   // The critical piece that was missing on iOS: give this thread its own
   // rpmalloc heap. Without it, FEX worker-thread allocations are corrupt.
+#ifdef FEX_IOS_HOST
+  fex_ios_rpm_lock();
+#endif
   rpmalloc_thread_initialize();
+#ifdef FEX_IOS_HOST
+  fex_ios_rpm_unlock();
+#endif
 }
 void DeinitCRTThread() {
+#ifdef FEX_IOS_HOST
+  fex_ios_rpm_lock();
+#endif
   rpmalloc_thread_finalize();
+#ifdef FEX_IOS_HOST
+  fex_ios_rpm_unlock();
+#endif
 }
 } // namespace FEX::Windows

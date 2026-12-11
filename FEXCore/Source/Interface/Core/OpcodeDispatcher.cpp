@@ -5086,11 +5086,23 @@ void OpDispatchBuilder::UMWaitOp(OpcodeArgs) {
   }
 }
 
+// iOS-Madeira: MONITORX (0F 01 FA) / MWAITX (0F 01 FB), AMD's user-mode monitor/wait, which a
+// Zen 2 console title spins on in its wait loops whatever CPUID says. Without them every pass
+// of such a loop raised an illegal instruction for the host to emulate (a retail Xbox title
+// under XCL: 2000 identical faults, and Madeira's fault-storm guard ended the process).
+// MONITORX only arms a monitor, so a NOP is exact; MWAITX may return at any time (a write to
+// the range, an interrupt, its timer), so a yield is a valid wake-up, as PAUSE does. Neither
+// touches flags.
+void OpDispatchBuilder::MonitorXOp(OpcodeArgs) {}
+
+void OpDispatchBuilder::MWaitXOp(OpcodeArgs) {
+  _Yield();
+}
+
 void OpDispatchBuilder::CLZeroOp(OpcodeArgs) {
-  if (!CTX->HostFeatures.SupportsCLZERO) {
-    UnimplementedOp(Op);
-    return;
-  }
+  // iOS-Madeira: no UnimplementedOp without host CLZERO. The CacheLineZero op already walks the
+  // 64-byte line with zero stores when the host cannot DC ZVA it (JIT/MemoryOps.cpp), and a
+  // console title compiled for Zen 2 issues CLZERO whatever CPUID says.
   Ref DestMem = LoadSourceGPR(Op, Op->Src[0], Op->Flags, {.LoadData = false});
   _CacheLineZero(DestMem);
 }
